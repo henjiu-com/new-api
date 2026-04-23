@@ -468,9 +468,14 @@ func StreamResponseOpenAI2Claude(openAIResponse *dto.ChatCompletionsStreamRespon
 			oaiUsage := openAIResponse.Usage
 			if oaiUsage == nil {
 				oaiUsage = info.ClaudeConvertInfo.Usage
-				// Some upstreams emit finish_reason first, then send a final usage-only chunk.
-				// Defer closing until usage is available so the final message_delta carries it.
-				return claudeResponses
+				if oaiUsage == nil {
+					// No usage available from either source yet. Some upstreams emit finish_reason
+					// first and then send a final usage-only chunk — defer closing so the
+					// message_delta carries the real token counts when that chunk arrives.
+					return claudeResponses
+				}
+				// Usage is already available (e.g. set by HandleFinalResponse for upstreams that
+				// never send a separate usage chunk). Fall through to emit the closing events now.
 			}
 		}
 
